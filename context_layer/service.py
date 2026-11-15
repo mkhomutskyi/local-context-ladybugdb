@@ -11,7 +11,7 @@ from starlette.applications import Starlette
 from starlette.responses import JSONResponse,StreamingResponse
 from starlette.routing import Mount,Route
 
-TOOL_NAMES={'search_context','related_documents','get_evidence','related_topics','library_status'}
+TOOL_NAMES={'search_context','related_documents','get_evidence','related_topics','library_status','calculate_from_evidence','answer_context'}
 ANNOTATIONS=ToolAnnotations(readOnlyHint=True,destructiveHint=False,idempotentHint=True,openWorldHint=False)
 
 def make_mcp(retrieval):
@@ -55,9 +55,10 @@ def validate_chat(body,settings):
         name=tool.get('function',{}).get('name','')
         if tool.get('type')!='function' or not any(name==t or name.endswith('_'+t) for t in TOOL_NAMES):raise ValueError('Only local context tools are allowed')
     result={k:body[k] for k in ('model','messages','tools','tool_choice','temperature','top_p','seed','response_format','parallel_tool_calls') if k in body}
-    # Explicit supported ON/OFF settings, never high/medium/low fallback.
+    # This HTTP compatibility endpoint accepts "none", not native "on".
+    # ON/structured-output experiments use the SDK's enableThinking boolean.
     effort=body.get('reasoning_effort','none')
-    if effort not in ('none','on'):raise ValueError('Reasoning accepts only none (OFF) or on')
+    if effort!='none':raise ValueError('This OpenAI-compatible bridge supports reasoning_effort=none (OFF). Use the native API or SDK for explicit ON; no fallback is applied.')
     result.update(stream=False,max_tokens=max(1,min(3000,int(body.get('max_tokens') or body.get('max_completion_tokens') or 1500))),reasoning_effort=effort)
     return result
 

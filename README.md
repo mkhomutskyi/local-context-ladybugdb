@@ -23,6 +23,19 @@ Actual screenshot with fictional records. The manager's Mac deployment and famil
 Prefer the earlier native MCP service without a manager? Use the [fictional House Orchid demo](#prerequisites-once-then-one-startup-command), then [connect a chat client](#connect-a-chat-client). It uses `run.py` and port 8765. The document manager uses `manager.py`, browser port 8791 and project MCP port 8792. Keep their private state directories separate.
 
 
+## Checking an answer
+
+Finding the right number is only part of the job. The manager now keeps source
+quotations for lookups and asks the model to select quoted inputs for exact
+calculations. The service computes the result and shows the formula and source
+IDs. It also checks clear two-input add/subtract requests before accepting a plan.
+
+This helps catch errors, but it does not guarantee that the model understood
+every business rule. Review the operation and sources. The
+[answer guide](docs/SOURCE-BOUND-ANSWERS.md) explains the tools and limits; the
+[follow-up](docs/ANSWER-VALIDATION-FOLLOWUP.md) shows a real failure from fictional
+records and the checks I added.
+
 ## Earlier context-service tests
 
 | Workflow | Recorded result |

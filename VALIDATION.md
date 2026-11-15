@@ -26,3 +26,37 @@ The clean public Docker image was built from `python:3.12-slim` and the pinned r
 The public native launcher was then started and stopped on Windows. The public Docker launcher was started, stopped and started again using the same volume. Each run indexed or retained two fictional documents, produced an answer with expected facts and citations, and completed an actual HTTP MCP tool call. The Docker restart retained the documents and profile. These are prepared-host Windows checks, not fresh-machine or macOS acceptance tests. No new owner-performed physical-offline test is attributed to this manager.
 
 The earlier Mac offline observations above remain evidence for the earlier restored service. The new browser manager's deployment on macOS and family access through OpenWebUI have not been verified. Source code, setup instructions and synthetic test fixtures are public; raw private reports and personal documents are not.
+
+
+## Source-bound answer follow-up — 15 November 2026
+
+I retained the LadybugDB store and tested the answer path with fictional data.
+The local changes cover signed and qualified inputs, complete reads of selected
+source chunks, explicit add/subtract intent and source-bound answer rendering.
+The existing manager uses the same project data volume; no personal documents
+were included in the public build context.
+
+The final service checks used reasoning OFF: eight new scenarios, twice per
+model, across the three installed Gemma checkpoints gave 48 expected outcomes.
+The twelve historical fixtures per model gave another 36 expected outcomes.
+The server performed the arithmetic. The new scenarios were reused during
+development, so these are regression checks, not an untouched evaluation set or
+a general model-accuracy score.
+
+All 73 automated library, manager, grounding and answer-pipeline checks passed
+on the final source. The release checkout is also checked with the installed
+Windows dependencies before publication. Real Ladybug/Nomic retrieval passed
+ten fictional scenarios; a separate forced two-hop control recovered a source
+omitted from the initial retrieval. Actual HTTP MCP, the local desktop stdio
+adapter and the manager answer route passed focused synthetic checks.
+
+The earlier chart's 216 response files were re-audited and their numeric counts
+reproduced. A matching value and source ID do not establish that a written claim
+is true. The [follow-up](docs/ANSWER-VALIDATION-FOLLOWUP.md) separates those checks
+and records the wrong-operation example, including the failed first plan.
+
+The engine-level cause of a repeatable cache-associated reasoning-ON failure
+remains unresolved. Native configured-plugin API access returned 403; no server
+permission was relaxed. Bionic, LM Studio Chat and OpenWebUI GUI acceptance,
+macOS and fresh-machine installation were not repeated for this patch. Original
+documents and model identities were preserved. No model was downloaded or renamed.

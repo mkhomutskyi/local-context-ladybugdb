@@ -98,7 +98,7 @@ class ManagerTests(unittest.TestCase):
             headers={'Authorization':'Bearer '+token,'Accept':'application/json, text/event-stream','MCP-Protocol-Version':'2025-03-26'}
             self.assertEqual(client.post(url,json={'jsonrpc':'2.0','id':1,'method':'tools/list'}).status_code,401)
             result=client.post(url,headers=headers,json={'jsonrpc':'2.0','id':2,'method':'tools/list'})
-            self.assertEqual(result.status_code,200,result.text);self.assertEqual(len(result.json()['result']['tools']),5)
+            self.assertEqual(result.status_code,200,result.text);self.assertEqual({t['name'] for t in result.json()['result']['tools']},{'search_context','get_evidence','related_documents','related_topics','library_status','calculate_from_evidence','answer_context'})
             result=client.post(url,headers=headers,json={'jsonrpc':'2.0','id':3,'method':'tools/call','params':{'name':'search_context','arguments':{'query':'balance','mode':'keyword'}}})
             self.assertEqual(result.status_code,200,result.text);result=result.json()['result'];self.assertFalse(result.get('isError'),result);self.assertIn('127',json.dumps(result))
             other=self.c.create_project('Other');self.assertEqual(client.post('/projects/'+other['id']+'/mcp',headers=headers,json={'jsonrpc':'2.0','id':4,'method':'tools/list'}).status_code,401)

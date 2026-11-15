@@ -68,10 +68,21 @@ class Readers:
         if mode not in ('keyword','vector','hybrid'):raise ValueError('Choose keyword, vector or hybrid search.')
         vector=None if mode=='keyword' else Inference(self.catalog.project_home(pid)).embed([query],True)[0]
         with self.open(pid,generation) as r:return r.search(query,'project',token_budget,mode,vector)
-    def evidence(self,pid,chunk_id,generation=None):
-        with self.open(pid,generation) as r:return {**r.evidence(chunk_id,'project'),'generation':r.name}
+    def evidence(self,pid,chunk_id,generation=None,offset=0,max_chars=4000):
+        with self.open(pid,generation) as r:return {**r.evidence(chunk_id,'project',offset,max_chars),'generation':r.name}
     def related(self,pid,document_id,generation=None,depth=1):
         with self.open(pid,generation) as r:return {**r.related(document_id,'project',depth),'generation':r.name}
+    def calculate(self,pid,operation,inputs,subject,generation=None):
+        from context_layer.grounding import calculate_from_sources
+        if not isinstance(generation,str) or not generation:raise ValueError('Keep the generation returned by search for calculations.')
+        with self.open(pid,generation) as r:
+            def source(cid):
+                chunk=r.chunks.get(cid)
+                if not chunk or not r.allowed(chunk['doc_id'],'project'):raise ValueError('Unknown evidence in this project.')
+                return r.piece(chunk)
+            result=calculate_from_sources(operation,inputs,subject,
+                source,lambda did:r.related(did,'project',2))
+            return {**result,'generation':r.name}
 
 def classify(text,name,model):
     lower=text.lower()
