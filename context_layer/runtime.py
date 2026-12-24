@@ -2,6 +2,24 @@
 import os
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
+LADYBUG_VERSION='0.22.1'
+GRAPHIR_PROFILE='sqlite-vec-graphir-v1'
+
+def driver_identity():
+    import ladybug
+    identity={'ladybug_version':ladybug.__version__}
+    profile=getattr(ladybug,'__compatibility_profile__',None)
+    if profile==GRAPHIR_PROFILE:
+        identity['driver_profile']=profile
+    elif profile is not None or ladybug.__version__!=LADYBUG_VERSION:
+        raise RuntimeError('Expected Ladybug 0.22.1 or sqlite-vec-graphir-v1')
+    return identity
+
+def require_generation_driver(manifest):
+    identity=driver_identity()
+    if (manifest.get('ladybug_version')!=identity['ladybug_version']
+            or manifest.get('driver_profile')!=identity.get('driver_profile')):
+        raise ValueError('Active generation requires a different database driver')
 
 def default_home():
     return Path(os.environ.get('LOCAL_CONTEXT_HOME',str(Path.home()/'.local/share/local-context'))).expanduser().resolve()
@@ -13,7 +31,7 @@ def extension_dir():
 
 def connect(path,read_only=False):
     import ladybug
-    if ladybug.__version__!='0.22.1':raise RuntimeError('This library requires Ladybug 0.22.1')
+    driver_identity()
     db=ladybug.Database(str(path),read_only=read_only,buffer_pool_size=268435456,max_num_threads=2)
     c=ladybug.Connection(db)
     try:

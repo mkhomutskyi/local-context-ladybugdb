@@ -54,6 +54,28 @@ class Tests(unittest.TestCase):
         self.assertEqual(before,self.lib.current())
         p=self.lib.generation_path(before)/'prepared.json';p.write_text(p.read_text()+' ')
         with self.assertRaises(ValueError):Retrieval(self.lib.home)
+    def test_generation_driver_mismatch_preserves_active_pointer(self):
+        active=self.lib.home/'state/active.json'
+        before=active.read_bytes()
+        path=self.lib.generation_path(self.lib.current())
+        manifest_path=path/'manifest.json'
+        manifest=read(manifest_path)
+        self.assertEqual(manifest['ladybug_version'],runtime.driver_identity()['ladybug_version'])
+        with self.assertRaisesRegex(ValueError,'GraphIR rebuild requires'):
+            self.lib.rebuild_for_graphir()
+        self.assertEqual(active.read_bytes(),before)
+
+        # Keep the altered fixture checksum-valid to exercise provenance separately.
+        manifest['ladybug_version']='incompatible-fixture'
+        save_json(manifest_path,manifest)
+        pointer=read(active);pointer['manifest_sha256']=sha(manifest_path)
+        save_json(active,pointer)
+        with self.assertRaisesRegex(ValueError,'different database driver'):
+            Retrieval(self.lib.home)
+        with self.assertRaisesRegex(ValueError,'different database driver'):
+            self.lib.prepared()
+        self.assertEqual(read(active),pointer)
+
     def test_snapshot_restore_withdraw_and_originals(self):
         original=[(self.lib.home/d['object_key'],d['version']) for d in self.data['documents']]
         snap=self.lib.snapshot();self.lib.withdraw('a')

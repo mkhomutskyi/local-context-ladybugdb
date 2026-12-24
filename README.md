@@ -113,6 +113,35 @@ The public startup command runs a **native context service on the host**. It doe
 
 These examples use the same context port, so do not start both deployments on that port at once. This native entry point does not install Docker, configure OpenWebUI, download model weights, set up account access or migrate your other installations. The original Windows deployment also uses an isolated Docker stack and fixed local file broker; those machine-specific containers and private mounts are not redistributed.
 
+## Rehearse the optional GraphIR driver
+
+Use a separate Python environment and a disposable copy of the Local Context
+home. The default requirements install LadybugDB 0.22.1. To try GraphIR, install
+the other pinned dependencies and a reviewed sqlite-vec-ladybug wheel. Keep
+one provider of the `ladybug` import in each environment.
+
+The tested GraphIR profile is `sqlite-vec-graphir-v1` on macOS arm64.
+Set `CONTEXT_EXTENSION_DIR` and `SQLITE_VEC_LADYBUG_EXTENSION_ROOT` to the same
+trusted directory holding the vector and FTS files approved by the wheel.
+GraphIR checks the pinned files and activates its built-in features.
+
+Stop writers and set `LOCAL_CONTEXT_HOME` to the disposable copy. In the
+GraphIR environment, rebuild the active Ladybug 0.22.1 generation through
+Local Context's publisher.
+
+```sh
+python -c 'from context_layer.library import Library; from context_layer.runtime import default_home; Library(default_home()).rebuild_for_graphir()'
+python -m context_layer.manage status
+```
+
+The rebuild verifies the active manifest and stored files under the writer
+lock. It publishes a fresh database from the verified prepared data. The
+original generation stays on disk, and the new manifest records the actual
+driver version and profile. Readers refuse a generation for a different driver.
+Compare search and link results on both copies before accepting new writes.
+After new writes, keep the GraphIR generation active until those changes are
+reconciled. Selecting the old generation can discard newer changes.
+
 ## Connect a chat client
 
 For an HTTP MCP client, configure `http://127.0.0.1:8765/mcp`, Streamable HTTP, and the bearer token from your local state directory's `settings.json`. The model API is a separate connection. With HTTP mode, this service exposes its fixed local model bridge at `http://127.0.0.1:8765/v1` too.

@@ -7,6 +7,11 @@ from .local_model import LocalModel,save_json
 def sha(path):
     with Path(path).open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
 def read(path):return json.loads(Path(path).read_text(encoding='utf-8-sig'))
+def verified_prepared(path,digest):
+    data=path.read_bytes()
+    if hashlib.sha256(data).hexdigest()!=digest:
+        raise ValueError('Active data checksum mismatch')
+    return json.loads(data)
 def token_count(text):
     os.environ.setdefault('TIKTOKEN_CACHE_DIR',str(runtime.ROOT/'.cache/tiktoken'))
     # Fail closed instead of letting tiktoken download a missing tokenizer.
@@ -54,9 +59,40 @@ class Library:
     def generation_path(self,name):
         if not re.fullmatch(r'g-[a-f0-9]{32}',name or ''):raise ValueError('Invalid generation')
         return self.home/'state/generations'/name
+    def checked_store(self,pointer):
+        name=pointer['generation']
+        path=self.generation_path(name)
+        manifest_bytes=(path/'manifest.json').read_bytes()
+        if hashlib.sha256(manifest_bytes).hexdigest()!=pointer['manifest_sha256']:
+            raise ValueError('Active manifest checksum mismatch')
+        manifest=json.loads(manifest_bytes)
+        if manifest['schema']!=1 or manifest['generation']!=name:
+            raise ValueError('Invalid active manifest identity')
+        if set(manifest['files'])!={'library.lbdb','prepared.json'}:
+            raise ValueError('Invalid active file list')
+        if sha(path/'library.lbdb')!=manifest['files']['library.lbdb']:
+            raise ValueError('Active data checksum mismatch')
+        if manifest['embedding_model']!=read(self.home/'settings.json')['embedding_model']:
+            raise ValueError('Configured embedding model differs from index')
+        return path,manifest
+    def rebuild_for_graphir(self):
+        """Publish a new generation from the currently active Ladybug source."""
+        if runtime.driver_identity().get('driver_profile')!=runtime.GRAPHIR_PROFILE:
+            raise ValueError('GraphIR rebuild requires the sqlite-vec driver profile')
+        with writer(self.home):
+            pointer=read(self.home/'state/active.json')
+            path,manifest=self.checked_store(pointer)
+            if (manifest.get('ladybug_version')!=runtime.LADYBUG_VERSION
+                    or manifest.get('driver_profile') is not None):
+                raise ValueError('GraphIR rebuild requires the active Ladybug 0.22.1 generation')
+            data=verified_prepared(path/'prepared.json',manifest['files']['prepared.json'])
+            return self.publish(data,manifest['embedding_model'],'verified-graphir-rebuild')
     def prepared(self):
-        name=self.current()
-        return read(self.generation_path(name)/'prepared.json') if name else {'documents':[],'chunks':[],'edges':[],'vectors':[]}
+        active=self.home/'state/active.json'
+        if not active.exists():return {'documents':[],'chunks':[],'edges':[],'vectors':[]}
+        path,manifest=self.checked_store(read(active))
+        runtime.require_generation_driver(manifest)
+        return verified_prepared(path/'prepared.json',manifest['files']['prepared.json'])
     def preserve(self,path):
         path=Path(path)
         if path.is_symlink() or not path.is_file():raise ValueError('Only regular input files are accepted')
@@ -93,7 +129,7 @@ class Library:
                 c.execute("CALL CREATE_VECTOR_INDEX('Chunk','chunk_vec','embedding',metric:='cosine')")
                 c.execute("CALL CREATE_FTS_INDEX('Chunk','chunk_fts',['text'])")
             c.execute('CHECKPOINT');c.close();db.close();c=db=None
-            manifest={'schema':1,'generation':name,'created_at':time.time(),'ladybug_version':'0.22.1','embedding_model':embedding_model,
+            manifest={'schema':1,'generation':name,'created_at':time.time(),**runtime.driver_identity(),'embedding_model':embedding_model,
                 'embedding_dimensions':768,'embedding_document_prefix':'search_document: ','embedding_query_prefix':'search_query: ',
                 'documents':len(data['documents']),'chunks':len(data['chunks']),'explicit_edges':len(data['edges']),
                 'review_required_documents':sum(d['review_state']!='text-extracted' for d in data['documents']),
@@ -251,17 +287,16 @@ class Retrieval:
         self.library=Library(home);self.home=self.library.home;self.lock=threading.RLock();self.name=None;self.db=self.c=None
         self.refresh()
     def refresh(self):
-        name=self.library.current()
-        if not name:raise ValueError('Library not initialized')
+        active=self.home/'state/active.json'
+        if not active.exists():raise ValueError('Library not initialized')
+        pointer=read(active);name=pointer['generation']
         if name==self.name:return
-        path=self.library.generation_path(name);manifest=read(path/'manifest.json')
-        pointer=read(self.home/'state/active.json')
-        if sha(path/'manifest.json')!=pointer['manifest_sha256']:raise ValueError('Active manifest checksum mismatch')
-        if set(manifest['files'])!={'library.lbdb','prepared.json'}:raise ValueError('Invalid active file list')
-        if any(sha(path/n)!=v for n,v in manifest['files'].items()):raise ValueError('Active data checksum mismatch')
-        if manifest['embedding_model']!=read(self.home/'settings.json')['embedding_model']:raise ValueError('Configured embedding model differs from index')
+        path,manifest=self.library.checked_store(pointer)
+        prepared=path/'prepared.json'
+        if sha(prepared)!=manifest['files']['prepared.json']:raise ValueError('Active data checksum mismatch')
+        runtime.require_generation_driver(manifest)
+        data=read(prepared)
         new_db,new_c=runtime.connect(path/'library.lbdb',True)
-        data=read(path/'prepared.json')
         if self.c:self.c.close();self.db.close()
         self.db,self.c,self.name=new_db,new_c,name;self.manifest=manifest
         self.docs={d['id']:d for d in data['documents']};self.chunks={c['id']:c for c in data['chunks']};self.edges=data['edges']
